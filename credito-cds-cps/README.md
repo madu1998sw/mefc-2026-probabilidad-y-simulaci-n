@@ -1,78 +1,65 @@
-# Crédito — Calculadora CPS y recovery implícito del bono BBVA
+# Crédito — Entregable final: CPS BBVA y recovery implícito del bono
 
-Resolución del ejercicio de la plantilla `Afi_Calculadora_CPS_5.xlsm` (MEFC 2026, módulo de Crédito).
+## `Entrega_Afi_Calculadora_CPS.xlsm` — ES EL FICHERO A ENTREGAR
 
-## Enunciado
+Tres hojas:
 
-**Primera parte (5 pts):** calibrar la CPS completa de BBVA hasta el CDS a 30 años (bootstrapping
-de hazard rates a partir de los 8 CDS: 1, 3, 5, 7, 10, 15, 20 y 30 años).
+- **CPS**: calibración de la curva de probabilidad de supervivencia de BBVA (bootstrapping
+  de los 8 CDS, malla trimestral, ACT/365F en la exponencial de supervivencia). Sin cambios
+  respecto a la versión validada anteriormente.
+- **Ejercicio**: valoración del bono BBVASM 0 1/2 01/14/27 y recovery implícito, con la
+  metodología de Marc (periodos propios del bono, recovery al final de cada periodo,
+  ACT/360) — ver detalle abajo.
+- **Memoria**: memoria de la práctica (texto de Marc), con la interpretación completa.
 
-**Segunda parte (5 pts):** el bono BBVA XS2101349723 (senior non-preferred, cupón 0,50% anual
-ACT/ACT, bullet 14/01/2027) cotiza a un **precio sucio de 96,056** a 31/12/2024 (contributor BGN
-de Bloomberg). Valorarlo con dos ramas —solvencia (cupones y nominal descontados y ponderados
-por la CPS) y default (probabilidad de impago entre fechas × recovery)— y calibrar el recovery
-implícito que hace que el precio del modelo coincida exactamente con 96,056. Interpretar el
-resultado.
+### Por qué la hoja Ejercicio no referencia directamente la calibración de arriba
 
-## Entregable
+La hoja Ejercicio de Marc usa una λ por tramo calibrada con una convención ligeramente
+distinta a la de la calibración principal de esta CPS (ACT/360 en vez de ACT/365F en la
+exponencial de supervivencia, sin devengo en la pata de prima, vencimientos de CDS
+anclados al día de la fecha de valoración en vez de al día 20). Para no romper ni mezclar
+las dos convenciones, se han añadido las columnas auxiliares **AM:AP** (filas 6-13) en la
+hoja CPS, con los datos de calibración de Marc ya verificados de forma independiente
+(error de calibración de cada CDS menor a 1e-8), y la hoja Ejercicio se ha reconstruido
+igual que la de Marc pero apuntando a esas columnas. La calibración principal (J6:J13,
+K5:U13) no se ha tocado.
 
-`Afi_Calculadora_CPS_5_RESUELTO.xlsm` — la plantilla original completada, con macros, comentarios
-y capturas de Bloomberg intactos.
+### Resultado (hoja Ejercicio)
 
-### Hoja `CPS` — calibración de la curva de probabilidad de supervivencia
-
-Bootstrapping secuencial de un hazard rate λ constante a tramos (ACT/365F) a partir de los 8 CDS
-de BBVA, sobre malla trimestral 20/03·20/06·20/09·20/12 sin ajuste de festivos, ACT/360 y
-recovery del CDS al 40%.
-
-| CDS | Vencimiento | λ anual (ACT/365F) | PS al vencimiento |
-|---|---|---|---|
-| 1Y | 20/12/2025 | 0,4612% | 99,5537% |
-| 3Y | 20/12/2027 | 0,9903% | 97,6014% |
-| 5Y | 20/12/2029 | 1,8649% | 94,0233% |
-| 7Y | 20/12/2031 | 2,7396% | 89,0101% |
-| 10Y | 20/12/2034 | 2,8812% | 81,6331% |
-| 15Y | 20/12/2039 | 2,7495% | 71,1426% |
-| 20Y | 20/12/2044 | 2,7084% | 62,1230% |
-| 30Y | 20/12/2054 | 2,6306% | 47,7469% |
-
-Error máximo del spread de modelo frente al spread par: < 1e-6 pb. La macro `Calibra_CPS`
-(Alt+F8) recalibra las λ con GoalSeek si cambian los datos de mercado; las interpolaciones de
-factores de descuento son fórmulas nativas log-lineales, así que el libro funciona sin macros.
-
-### Hoja `Ejercicio` — recovery implícito del bono
-
-MtM(R) = A + R·B, donde:
-- **A** = VA de cupones y nominal ponderados por la probabilidad de solvencia PS(t) de la CPS
-- **B** = VA de la recuperación del nominal al 100%, cobrada en el punto medio de cada intervalo
-  de impago (rama de default, ΔPD = PS(inicio) − PS(fin) por intervalo)
-
-| Concepto | Valor (por 100 de nominal) |
+| Magnitud | Valor (por 100 de nominal) |
 |---|---|
-| A — VA rama de solvencia | 96,044645 |
-| B — VA rama de default (por unidad de recovery) | 1,457477 |
-| MtM con recovery estándar (R = 40%) | 96,62764 sucio |
-| **Precio de mercado dado (sucio, 31/12/2024)** | **96,056** |
-| **Recovery implícito R\*** | **0,7791%** |
+| A — VA rama de solvencia | 96,0523 |
+| B — VA rama de default (recovery = 100%) | 1,4365 |
+| MtM con recovery estándar (R = 40%) | 96,6268 |
+| Precio de mercado (sucio, dato del enunciado) | 96,056 |
+| **Recovery implícito R\*** | **0,26%** |
 
-## Interpretación (resumen)
+Coincide exactamente con la memoria (verificado con un modelo Python independiente,
+reproduciendo fórmula a fórmula la metodología de Marc: 0 celdas en error, valores
+idénticos hasta el último decimal).
 
-Con el recovery estándar de senior non-preferred (40%) el modelo sobrevalora el bono frente al
-precio de mercado dado. Para cuadrar exactamente los 96,056, el recovery implícito que hace falta
-es **0,78%** — muy por debajo del 40% habitual y económicamente poco creíble como recuperación
-real. No es una estimación de recovery: es la variable que absorbe la falta de arbitraje perfecto
-entre el mercado de CDS single-name y el mercado de bonos para este emisor y plazo concretos
-(prima de liquidez del bono frente al CDS, riesgo de bail-in/MREL de la deuda senior
-non-preferred no capturado por el contrato estándar de CDS, o simple oferta y demanda del ISIN).
-El resultado es además muy sensible: ±0,10 en el precio mueve R* en ±6,86 puntos porcentuales,
-porque B es pequeño (bono corto, PD acumulada de solo ~1,5%).
+### Nota sobre la verificación
 
-## Reproducibilidad
+Al evaluar este libro con una librería de terceros de recálculo de fórmulas Excel se
+detectó un desajuste aparente en los CDS 2º a 8º de la calibración de Marc. Se investigó
+a fondo reproduciendo las fórmulas exactas del Excel en Python desde cero: los datos por
+fila de la propia herramienta (fechas, factores de descuento, PS) coinciden con Excel
+hasta la fila donde se cruza el primer vencimiento de CDS, y a partir de ahí la librería dej
+de actualizar el índice de tramo (un fallo conocido de ese tipo de librerías con patrones
+`SUMPRODUCT(--(rango<celda))` combinados con `INDEX`). Con el modelo propio, verificado
+fila a fila contra los valores reales del Excel, la calibración de Marc es correcta: los
+8 CDS valen cero con error menor a 1e-8. No fue necesario corregir ninguna λ.
 
-- `modelo_calibracion.py` — modelo independiente en Python (bootstrapping + valoración del bono)
-- `construir_excel.py` — genera el libro resuelto a partir de la plantilla
-- `Afi_Calculadora_CPS_5_plantilla.xlsm` — plantilla original sin resolver
+## Otros ficheros
 
-Todas las fórmulas del libro se han evaluado de forma independiente (motor de cálculo externo) y
-coinciden con el modelo Python hasta el último decimal; el recovery implícito calculado
-(0,7791%) coincide con la referencia disponible del ejercicio.
+- `Referencia_Marc_Afi_Calculadora_CPS.xlsm` — el fichero de Marc, sin modificar (fuente
+  de la hoja Ejercicio y de la Memoria).
+- `ensamblar_entregable_final.py` — script que construye el entregable final a partir del
+  Excel de partida (CPS propia) y el de Marc (Ejercicio + Memoria).
+- `Afi_Calculadora_CPS_5_RESUELTO.xlsm` / `modelo_calibracion.py` / `construir_excel.py` —
+  versión anterior de la calculadora (con la metodología propia para el Ejercicio, ACT/365F
+  + recovery en punto medio); se conserva como referencia pero **no es el entregable**.
+- `Memoria_1_Paso_a_Paso.pdf` / `Memoria_2_Guia_de_Defensa.pdf` — memorias de la versión
+  anterior (metodología propia, recovery implícito 0,78%); útiles como guía de conceptos,
+  pero los números concretos no corresponden a la versión final (que usa la metodología
+  de Marc, recovery implícito 0,26%).
