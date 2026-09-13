@@ -207,10 +207,10 @@ datos = [
     ('Fecha último cupón pagado',     dt.datetime(2024, 1, 14),        DFMT,      True),
     ('Fecha próximo cupón',           dt.datetime(2025, 1, 14),        DFMT,      True),
     ('Vencimiento (bullet)',          dt.datetime(2027, 1, 14),        DFMT,      True),
-    ('Recovery del bono',             '=CPS!$H$15',                    '0.00%',   False),
-    ('Precio de mercado (limpio)',    95.886,                          '#,##0.000', True),
+    ('Recovery de referencia (senior non-preferred)', '=CPS!$H$15',    '0.00%',   False),
+    ('Precio de mercado (SUCIO, dato del enunciado — contributor BGN)', 96.056, '#,##0.000', True),
     ('Cupón corrido ACT/ACT',         '=C10*C11*(C9-C12)/(C13-C12)',   '#,##0.000000', False),
-    ('Precio de mercado (sucio)',     '=C16+C17',                      '#,##0.000000', False),
+    ('Precio de mercado (limpio, informativo) = sucio − corrido', '=C16-C17', '#,##0.000000', False),
 ]
 for i, (t, v, fmt, is_in) in enumerate(datos):
     r = 9 + i
@@ -230,8 +230,8 @@ resu = [
     ('MtM limpio = MtM sucio − cupón corrido',         '=I11-I12',        '#,##0.00000',  True),
     ('Precio sin riesgo de crédito (sucio)',           '=H27',            '#,##0.000000', False),
     ('Coste del crédito (sin riesgo − MtM)',           '=I14-I11',        '#,##0.000000', False),
-    ('MtM limpio − precio de mercado limpio',          '=I13-C16',        '#,##0.000000', False),
-    ('Recovery implícito R* (iguala MtM a mercado)',   '=(C18-I9)/I10',   '0.0000%',      False),
+    ('MtM sucio − precio de mercado (dato, sucio)',    '=I11-C16',        '#,##0.000000', False),
+    ('Recovery implícito R* (iguala MtM sucio al precio dado)', '=(C16-I9)/I10', '0.0000%', False),
     ('Sensibilidad: ΔR* por ±0,10 de precio',          '=0.1/I10',        '0.00%',        False),
 ]
 for i, (t, v, fmt, big) in enumerate(resu):
@@ -308,46 +308,66 @@ for c in 'LM':
 band('B43', '3. INTERPRETACIÓN DE LOS RESULTADOS')
 for c in 'CDEFGHIJKLM': we[f'{c}43'].fill = PatternFill('solid', fgColor=AFID)
 textos = [
-    '=CONCATENATE("MtM del bono = ",TEXT(I11,"0.00000")," por 100 de nominal (precio sucio), '
-    'equivalente a ",TEXT(I13,"0.00000")," limpio una vez descontado el cupón corrido de ",'
-    'TEXT(I12,"0.000000"),". Es el valor teórico del bono con la CPS implícita en los CDS de BBVA.")',
+    '=CONCATENATE("Planteamiento: se valora el bono por dos ramas, exactamente como pide el '
+    'enunciado. Rama de solvencia (tabla 1): cupones y nominal descontados con €STR y ponderados '
+    'por la probabilidad de que BBVA senior non-preferred siga solvente, PS(t), tomada de la '
+    'misma CPS calibrada con los CDS. Rama de impago (tabla 2): en cada intervalo, la probabilidad '
+    'de default ΔPD = PS(inicio)−PS(fin) se multiplica por un recovery R y se descuenta. '
+    'MtM(R) = A + R·B, con A = ",TEXT(I9,"0.00000")," (rama solvencia) y B = ",TEXT(I10,"0.000000"),'
+    '" (rama impago, por unidad de recovery).")',
 
-    '=CONCATENATE("Descomposición: sin riesgo de crédito estos flujos valdrían ",TEXT(I14,"0.00000"),'
-    '", es decir ",TEXT(100-I14,"0.00000")," por debajo del par, simplemente porque el cupón del '
-    '0,50% es inferior a la curva €STR. El riesgo de crédito resta otros ",TEXT(I15,"0.00000"),'
-    '". Cotizar bajo par no se explica solo por el crédito.")',
+    '=CONCATENATE("Con el recovery de referencia en senior non-preferred (R=",TEXT(C15,"0%"),'
+    '") el modelo da MtM = ",TEXT(I11,"0.00000")," sucio (",TEXT(I13,"0.00000")," limpio), '
+    'frente al precio sucio dado en el enunciado (",TEXT(C16,"0.000"),", contributor BGN a '
+    '31/12/2024). El modelo sobrevalora el bono en ",TEXT(I11-C16,"0.00000")," puntos: con la '
+    'CPS extraída de los CDS y un recovery estándar del 40%, el bono debería cotizar más caro '
+    'de lo que realmente cotiza.")',
 
-    '=CONCATENATE("Contribución del recovery: si el impago no recuperase nada el bono valdría ",'
-    'TEXT(I9,"0.00000"),"; el 40% de recuperación aporta ",TEXT(C15*I10,"0.00000"),'
-    '". El precio está acotado entre A = ",TEXT(I9,"0.00000")," (R=0) y A+B = ",'
-    'TEXT(I9+I10,"0.00000")," (R=100%).")',
+    '=CONCATENATE("Recovery implícito: calibrando R para que MtM(R) coincida exactamente con el '
+    'precio dado (",TEXT(C16,"0.000"),") sale R* = (precio−A)/B = ",TEXT(I17,"0.00%"),". Es un '
+    'resultado sorprendente: muy por debajo del 40% que se suele asumir en deuda senior '
+    'non-preferred, y económicamente poco creíble como recuperación real — en la práctica un '
+    'acreedor senior non-preferred de un banco solvente como BBVA no recupera prácticamente '
+    'nada en caso de impago.")',
 
-    '=CONCATENATE("Frente al mercado: el modelo da ",TEXT(ABS(I16),"0.000")," puntos ",'
-    'IF(I16>0,"POR ENCIMA","POR DEBAJO")," del precio limpio cotizado (",TEXT(C16,"0.000"),"). '
-    'Esa diferencia es la base bono-CDS: ",IF(I16>0,"el bono cotiza más barato que lo que '
-    'implica su propio CDS","el bono cotiza más caro que lo que implica su propio CDS"),", '
-    'algo habitual en deuda senior non-preferred por prima de liquidez, oferta de papel y por el '
-    'distinto perfil de riesgo de un bono al contado frente a un derivado colateralizado.")',
+    '=CONCATENATE("Por qué sale eso: R* no es una previsión de recovery, es la variable de ajuste '
+    'que absorbe toda la diferencia entre dos mercados que no están perfectamente arbitrados '
+    'entre sí — el de CDS single-name y el de bonos — para este emisor y este vencimiento '
+    'concretos. El mercado de CDS de BBVA (curva genérica e índices) es líquido y una buena '
+    'referencia de riesgo de crédito, y el bono también cotiza con liquidez razonable; pero eso '
+    'no implica que ambos precios sean exactamente consistentes entre sí en este nombre y este '
+    'plazo: el bono cotiza más barato (precio sucio menor, yield mayor) de lo que su propia curva '
+    'de CDS justificaría con un recovery normal. Para reconciliarlos sin tocar la CPS, el modelo '
+    'necesita fingir un recovery casi nulo — el síntoma matemático de una base bono-CDS negativa '
+    '(bono barato frente a su CDS) en este nombre concreto.")',
 
-    '=CONCATENATE("Recovery implícito: el R que igualaría el modelo al precio sucio de mercado (",'
-    'TEXT(C18,"0.000"),") es R* = ",TEXT(I17,"0.00%"),", muy por debajo del 40% estándar. '
-    'Es un recovery condicionado a la CPS calibrada con el 40%: no es una estimación independiente '
-    'de la recuperación real de BBVA, sino el cajón de sastre donde acaban la base bono-CDS, la '
-    'liquidez y las simplificaciones de calendario y devengo.")',
+    '=CONCATENATE("Candidatos a explicar la base: (i) prima de liquidez del bono frente al CDS '
+    '—el CDS es más líquido y más fácil de deshacer que un bono concreto de 1.250M de emisión—; '
+    '(ii) riesgo de bail-in / MREL-TLAC de la deuda senior non-preferred, que el mercado de bonos '
+    'puede estar precificando de forma más exigente que la convención estándar del contrato de '
+    'CDS senior; (iii) diferencias técnicas de convenio (cupón corrido, recovery estándar del CDS '
+    'al 40% fijado por contrato frente al recovery de mercado real del bono, coste de financiación '
+    'del bono vs. del derivado). Ninguna de las tres es observable por separado con estos datos: '
+    'juntas son lo que capta el recovery implícito de ",TEXT(I17,"0.00%"),".")',
 
-    '=CONCATENATE("Robustez: una variación de ±0,10 en el precio mueve el recovery implícito ±",'
-    'TEXT(I18*100,"0.00")," puntos porcentuales (ΔR = 0,10/B, con B = ",TEXT(I10,"0.000000"),'
-    '"). Con un bono a 2 años y una PD acumulada de solo ",TEXT(1-J40,"0.00%"),", B es diminuto y '
-    'el recovery implícito es un parámetro muy poco robusto.")',
+    '=CONCATENATE("Robustez del número: una variación de solo ±0,10 en el precio de mercado mueve '
+    'el recovery implícito ±",TEXT(I18*100,"0.00")," puntos porcentuales (ΔR = 0,10/B, con B = ",'
+    'TEXT(I10,"0.000000"),"). Con un bono a 2 años y una probabilidad de impago acumulada de solo ",'
+    'TEXT(1-J40,"0.00%"),", B es pequeño y el recovery implícito es extremadamente sensible: no debe '
+    'leerse como una estimación precisa, sino como el orden de magnitud del desajuste.")',
 
     '=CONCATENATE("Ámbito de la CPS utilizada: el bono vence el 14/01/2027, antes del vencimiento del '
     'CDS a 3 años (20/12/2027), por lo que su MtM solo depende de los dos primeros tramos de hazard '
     '(λ1 = ",TEXT(CPS!$N$6,"0.0000%")," y λ2 = ",TEXT(CPS!$N$7,"0.0000%"),"), esto es, de los CDS a '
-    '1 y 3 años. Los tramos de 5 a 30 años no influyen en este bono.")',
+    '1 y 3 años. Los tramos de 5 a 30 años no influyen en este bono; el recovery implícito de este '
+    'ejercicio solo dice algo sobre la base bono-CDS en el tramo corto de la curva.")',
 
-    'Las probabilidades de la CPS son neutrales al riesgo (extraídas de precios de CDS): incorporan '
-    'prima de riesgo y no deben leerse como frecuencias históricas de impago. El MtM obtenido es, por '
-    'tanto, un precio de no arbitraje frente al mercado de CDS, no una valoración actuarial.',
+    'Conclusión: el mercado de crédito de BBVA no está perfectamente arbitrado nombre a nombre. '
+    'La curva genérica de CDS y los índices son buena referencia agregada de riesgo, pero un bono '
+    'concreto puede cotizar con una base significativa frente a su propio CDS single-name por '
+    'liquidez, tipo de inversor, riesgo estructural (bail-in) o simple oferta y demanda de ese ISIN. '
+    'El recovery implícito calculado aquí es, sobre todo, una medida de esa base, no una estimación '
+    'de recuperación real en caso de impago.',
 ]
 r = 44
 for t in textos:
